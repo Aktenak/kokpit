@@ -368,8 +368,8 @@ function toggleZoom(id = current?.active) {
 }
 
 async function openPty(agent, cwd, resumeId) {
-  const { id } = await kokpit.open({ agent, cwd, resumeId, cols: 100, rows: 30 })
-  return createPane(id, agent, cwd)
+  const opened = await kokpit.open({ agent, cwd, resumeId, cols: 100, rows: 30 })
+  return createPane(opened.id, agent, opened.cwd)
 }
 
 const recents = () => JSON.parse(localStorage.getItem('recents') ?? '[]')
@@ -383,7 +383,7 @@ async function openWorkspace(cwd, agent = $('launcher').elements.agent.value) {
   $('error').textContent = ''
   try {
     const p = await openPty(agent, cwd)
-    localStorage.setItem('recents', JSON.stringify([cwd, ...recents().filter((d) => d !== cwd)].slice(0, 6)))
+    if (cwd) localStorage.setItem('recents', JSON.stringify([cwd, ...recents().filter((d) => d !== cwd)].slice(0, 6)))
     workspaces.push({ name: '', custom: false, root: { pane: p.id }, active: p.id })
     focusPane(p.id)
     return p.id
@@ -395,6 +395,9 @@ async function openWorkspace(cwd, agent = $('launcher').elements.agent.value) {
     buttons().forEach((b) => { b.disabled = false })
   }
 }
+
+// Klasör sormaz, kullanıcı klasöründe açılır; projenin içinde terminal için panel bölünür.
+const newTerminal = () => openWorkspace(undefined, 'shell')
 
 async function splitPane(dir, agent = 'shell') {
   const ws = current
@@ -780,6 +783,7 @@ function setFont(step) {
 const SHIFT = {
   KeyP: ['Ctrl Shift P', 'Komut paleti', () => ($('palette').open ? $('palette').close() : showPalette())],
   KeyT: ['Ctrl Shift T', 'Yeni çalışma alanı', () => showLauncher(true)],
+  KeyN: ['Ctrl Shift N', 'Yeni terminal', newTerminal],
   KeyD: ['Ctrl Shift D', 'Sağa böl', () => splitPane('row'), true],
   KeyE: ['Ctrl Shift E', 'Alta böl', () => splitPane('col'), true],
   KeyW: ['Ctrl Shift W', 'Paneli kapat', () => closePane(), true],
@@ -1004,6 +1008,9 @@ addEventListener('focus', () => {
 })
 
 $('new').onclick = () => showLauncher(true)
+$('new-terminal').onclick = newTerminal
+// Yalnız fare: ok tuşlarıyla Terminal seçilip klasör de verilebilsin.
+$('launcher').querySelector('[value=shell] + span').onclick = (e) => { e.preventDefault(); newTerminal() }
 $('cancel').onclick = cancelLauncher
 $('pick').onclick = async () => { const dir = await kokpit.pickFolder(); if (dir) openWorkspace(dir) }
 $('launcher').onsubmit = (e) => e.preventDefault()

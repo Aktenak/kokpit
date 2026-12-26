@@ -306,7 +306,7 @@ function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
   return proc
 }
 
-ipcMain.handle('open', async (_e, { agent, cwd, resumeId, cols, rows }) => {
+ipcMain.handle('open', async (_e, { agent, cwd = app.getPath('home'), resumeId, cols, rows }) => {
   if (!isDir(cwd)) throw new Error('Klasör bulunamadı: ' + cwd)
   const id = crypto.randomUUID()
   const cmd = await command(agent, id, resumeId)
@@ -321,7 +321,7 @@ ipcMain.handle('open', async (_e, { agent, cwd, resumeId, cols, rows }) => {
   // Yanıttan sonra gitsin ki renderer id'yi tanısın.
   setImmediate(emit, id)
   saveSoon()
-  return { id }
+  return { id, cwd }
 })
 
 ipcMain.on('input', (_e, id, data) => {

@@ -52,6 +52,7 @@ npm start
 | --- | --- |
 | `Ctrl+Shift+P` | Komut paleti (bütün komutlar burada) |
 | `Ctrl+Shift+T` | Yeni çalışma alanı |
+| `Ctrl+Shift+N` | Yeni terminal, klasör sormadan |
 | `Ctrl+Shift+D` / `E` | Sağa / alta böl |
 | `Ctrl+Shift+Boşluk` | Sıradaki bekleyen panele geç |
 | `Ctrl+Shift+G` | Değişiklikler |

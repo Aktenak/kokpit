@@ -67,8 +67,9 @@ header button { -webkit-app-region: no-drag; }
 #workspaces { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: grid; gap: 6px; }
 #side { border-radius: 12px; }
 #side.drop { box-shadow: inset 0 0 0 2px var(--working); }
-#new { display: flex; align-items: center; gap: 8px; margin-top: 6px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-shadow: 0 1px 6px #060a1c; }
-#new:hover { background: #0c112499; color: var(--ink); }
+#new, #new-terminal { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 8px; color: var(--ink); text-shadow: 0 1px 6px #060a1c; }
+#new { margin-top: 6px; }
+#new:hover, #new-terminal:hover { background: #0c112499; color: var(--ink); }
 
 .ws { --tint: var(--glass-soft); position: relative; border-radius: 10px; padding: 5px; box-shadow: inset 0 0 0 1px #ffffff0f; }
 .ws:hover { --tint: #141b3cb8; }
