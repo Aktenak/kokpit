@@ -349,7 +349,8 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'))
 }
 
-app.setAppUserModelId('tech.aktenak.kokpit') // package.json'daki appId ile aynı olmalı, yoksa bildirim çıkmaz
+// package.json'daki appId ile aynı olmalı, yoksa bildirim çıkmaz. Geliştirmede ayrı kimlik: Electron kendi kısayolunu ekleyip adı ezer.
+app.setAppUserModelId(app.isPackaged ? 'tech.aktenak.kokpit' : 'tech.aktenak.kokpit.dev')
 // İki pencere aynı sessions.json'u ezer; ikinci açılış var olan pencereyi öne getirir.
 if (!app.requestSingleInstanceLock()) app.exit()
 app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
