@@ -81,7 +81,8 @@ function setStatus(id, next) {
   if (!changed && prev.detail === detail && prev.reason === next.reason) return
   emit(id)
   if (!changed) return
-  if (NOTICE[next.state] && !win.isFocused()) {
+  // Küçültülmüş pencere bazen hâlâ odakta görünür.
+  if (NOTICE[next.state] && (win.isMinimized() || !win.isFocused())) {
     win.flashFrame(true)
     const n = new Notification({ title: path.basename(pane.cwd) || pane.cwd, body: [NOTICE[next.state], detail].filter(Boolean).join('\n') })
     n.on('click', () => { win.show(); win.focus(); send('focus-pane', id) })
