@@ -272,6 +272,19 @@ async function command(agent, id, resumeId) {
   return { resumeId: sessionID, run, env: { OPENCODE_PASSWORD: TOKEN } }
 }
 
+// node-pty açık terminalleri kilitsiz bir listede tutuyor: ikisi aynı anda ölürse uygulama çöküyor (conpty.cc:106). Bu yüzden sırayla kapatılır.
+// shortcut: kendiliğinden aynı anda ölen iki kabuk yine çakışabilir; node-pty düzeltince sıra kaldırılır.
+let killing = Promise.resolve()
+function killPty(proc) {
+  killing = killing.then(() => new Promise((done) => {
+    if (proc.exited) return done()
+    proc.onExit(done)
+    setTimeout(done, 2000) // takılan bir terminal ötekileri bekletmesin
+    try { proc.kill() } catch (e) { console.error('terminal kapatılamadı:', e.message); done() }
+  }))
+  return killing
+}
+
 function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
   const encoded = Buffer.from(initScript(run), 'utf16le').toString('base64')
   const proc = pty.spawn('pwsh.exe', ['-NoLogo', '-NoExit', '-EncodedCommand', encoded], {
@@ -282,6 +295,7 @@ function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
   })
   proc.onData((d) => send('data', id, d))
   proc.onExit(() => {
+    proc.exited = true
     const pane = panes.get(id)
     if (!pane) return
     pane.exited = true
@@ -361,7 +375,7 @@ function closePanes(ids) {
     const pane = panes.get(id)
     panes.delete(id)
     forgetOpencode(id)
-    if (!pane.exited) pane.pty.kill()
+    if (!pane.exited) killPty(pane.pty)
   }
   saveSoon()
   return true
@@ -411,7 +425,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(startHookServer).then(createWindow).catch((e) => { dialog.showErrorBox('Kokpit açılamadı', e.message); app.quit() })
 app.on('window-all-closed', async () => {
   // Terminaller bitmeden çıkılırsa node-pty kapanışta çöküyor.
-  const exits = [...panes.values()].filter((p) => !p.exited).map((p) => new Promise((done) => { p.pty.onExit(done); p.pty.kill() }))
-  await Promise.race([Promise.all(exits), new Promise((done) => setTimeout(done, 3000))])
+  for (const p of panes.values()) if (!p.exited) killPty(p.pty)
+  await Promise.race([killing, new Promise((done) => setTimeout(done, 10000))])
   app.quit()
 })
