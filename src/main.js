@@ -14,7 +14,7 @@ const TOKEN = crypto.randomBytes(24).toString('hex')
 const HOOK_EVENTS = ['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'StopFailure', 'SessionEnd']
 const NOTICE = { waiting: 'Seni bekliyor', done: 'Bitti', error: 'Hata verdi' }
 
-const panes = new Map() // id -> { agent, cwd, pty, status, resumeId, exited }
+const panes = new Map() // id -> { agent, cwd, pty, status, resumeId, exited, running }
 const ocSessions = new Map() // opencode oturum kimliği -> { paneId, isChild }
 let win, settingsPath, opencode
 let layout, saveTimer // layout: renderer'ın son bildirdiği düzen
@@ -22,7 +22,8 @@ let quitting = false
 
 const send = (channel, ...args) => { if (win && !win.isDestroyed()) win.webContents.send(channel, ...args) }
 const isDir = (p) => typeof p === 'string' && path.isAbsolute(p) && !!fs.statSync(p, { throwIfNoEntry: false })?.isDirectory()
-const isBusy = (p) => !p.exited && (p.status.state === 'working' || p.status.state === 'waiting')
+// running: kabukta kullanıcının başlattığı bir komut sürüyor. Ajanın işi ise durumundan belli.
+const isBusy = (p) => !p.exited && (p.agent === 'shell' ? p.running : p.status.state === 'working' || p.status.state === 'waiting')
 
 function baseEnv() {
   const env = { ...process.env, COLORTERM: 'truecolor' }
@@ -148,18 +149,21 @@ function startHookServer() {
 // Tek opencode sunucusu bütün opencode oturumlarına yeter; durum onun olay akışından gelir.
 function startOpencode() {
   if (opencode) return opencode
-  opencode = new Promise((resolve, reject) => {
+  const self = opencode = new Promise((resolve, reject) => {
     // --stdio: kokpit kapanınca (çökse bile) stdin kapanır, sunucu da kendini kapatır.
     const child = spawn('cmd.exe', ['/d', '/c', 'opencode serve --stdio --hostname 127.0.0.1 --port 0'], { env: { ...baseEnv(), OPENCODE_PASSWORD: TOKEN }, windowsHide: true })
     let out = ''
+    const fail = (why) => { if (opencode === self) opencode = null; reject(new Error(`opencode sunucusu ${why}. ${out.trim().slice(-300)}`)) }
+    // Adres hiç gelmezse açılış ve geri yükleme sonsuza dek beklemesin.
+    const timer = setTimeout(() => { fail('20 saniyede yanıt vermedi'); child.stdin.end(); child.kill() }, 20000)
     const onData = (d) => {
       out += d
       const url = out.match(/http:\/\/127\.0\.0\.1:\d+/)?.[0]
-      if (url) { listenOpencode(url); resolve(url) }
+      if (url) { clearTimeout(timer); listenOpencode(url); resolve(url) }
     }
     child.stdout.on('data', onData)
     child.stderr.on('data', (d) => { out += d })
-    child.on('exit', () => { opencode = null; reject(new Error('opencode sunucusu açılamadı. ' + out.trim().slice(-300))) })
+    child.on('exit', () => { clearTimeout(timer); fail('açılamadı') })
   })
   return opencode
 }
@@ -196,7 +200,22 @@ function onOpencodeEvent({ type, data }) {
 // Her panel bir pwsh'tir; bu betik kullanıcının profilinden sonra çalışır.
 const initScript = (run) => `
 Remove-Item Alias:claude -Force -ErrorAction Ignore
-function claude { & claude.exe --settings $env:KOKPIT_SETTINGS @args }
+function claude {
+  $c = @(Get-Command claude.exe, claude.cmd -CommandType Application -ErrorAction Ignore)[0].Source
+  if (-not $c) { Write-Host 'Claude Code bulunamadı. Kurulum: https://claude.com/claude-code' -ForegroundColor Red; return }
+  # npm'in claude.cmd'si yerine asıl exe: cmd, istemdeki & ve % gibi karakterleri bozar.
+  $exe = Join-Path (Split-Path $c) 'node_modules/@anthropic-ai/claude-code/bin/claude.exe'
+  if ($c -like '*.cmd' -and (Test-Path $exe)) { $c = $exe }
+  & $c --settings $env:KOKPIT_SETTINGS @args
+}
+if ($function:PSConsoleHostReadLine) {
+  $global:KokpitReadLine = $function:PSConsoleHostReadLine
+  function global:PSConsoleHostReadLine {
+    $line = & $global:KokpitReadLine
+    if ("$line".Trim()) { [Console]::Write("$([char]27)]133;C$([char]7)") }
+    $line
+  }
+}
 $global:KokpitPrompt = $function:prompt
 function global:prompt {
   $ok = $?
@@ -224,36 +243,47 @@ async function command(agent, id, resumeId) {
   const sessionID = resumeId ?? 'ses_' + id.replaceAll('-', '')
   ocSessions.set(sessionID, { paneId: id, isChild: false })
   // Get-Command: cmd'den farklı olarak çalışma klasöründeki bir "opencode.cmd"yi çalıştırmaz.
-  const run = `& @(Get-Command opencode.cmd, opencode.exe -CommandType Application -ErrorAction Ignore)[0].Source --server ${url} --session ${sessionID}
-[Console]::Write("$([char]27)]777;kokpit;agent-exit$([char]7)")`
+  const run = `& @(Get-Command opencode.cmd, opencode.exe -CommandType Application -ErrorAction Ignore)[0].Source --server ${url} --session ${sessionID}`
   return { resumeId: sessionID, run, env: { OPENCODE_PASSWORD: TOKEN } }
+}
+
+function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
+  const encoded = Buffer.from(initScript(run), 'utf16le').toString('base64')
+  const proc = pty.spawn('pwsh.exe', ['-NoLogo', '-NoExit', '-EncodedCommand', encoded], {
+    name: 'xterm-256color', cwd, cols, rows,
+    env: { ...baseEnv(), KOKPIT_TOKEN: TOKEN, KOKPIT_PANE: id, KOKPIT_SETTINGS: settingsPath, ...env },
+  })
+  proc.onData((d) => send('data', id, d))
+  proc.onExit(() => {
+    const pane = panes.get(id)
+    if (!pane) return
+    // opencode kapanırken kendisini başlatan kabuğu da kapatıyor; panel yeni bir kabukla sürer.
+    if (pane.agent !== 'shell' && !quitting) {
+      try {
+        pane.pty = spawnShell(id, { cwd: pane.cwd, cols: proc.cols, rows: proc.rows })
+        return endAgent(id)
+      } catch (e) { console.error('kabuk yeniden açılamadı:', e.message) }
+    }
+    pane.exited = true
+    pane.status = { state: 'idle', detail: '' }
+    emit(id)
+    saveSoon()
+  })
+  return proc
 }
 
 ipcMain.handle('open', async (_e, { agent, cwd, resumeId, cols, rows }) => {
   if (!isDir(cwd)) throw new Error('Klasör bulunamadı: ' + cwd)
   const id = crypto.randomUUID()
   const cmd = await command(agent, id, resumeId)
-  const encoded = Buffer.from(initScript(cmd.run), 'utf16le').toString('base64')
   let proc
   try {
-    proc = pty.spawn('pwsh.exe', ['-NoLogo', '-NoExit', '-EncodedCommand', encoded], {
-      name: 'xterm-256color', cwd, cols, rows,
-      env: { ...baseEnv(), KOKPIT_TOKEN: TOKEN, KOKPIT_PANE: id, KOKPIT_SETTINGS: settingsPath, ...cmd.env },
-    })
+    proc = spawnShell(id, { cwd, cols, rows, ...cmd })
   } catch (e) {
     forgetOpencode(id)
     throw new Error('PowerShell 7 (pwsh) başlatılamadı: ' + e.message)
   }
   panes.set(id, { agent, cwd, pty: proc, status: { state: 'idle', detail: '' }, resumeId: cmd.resumeId, exited: false })
-  proc.onData((d) => send('data', id, d))
-  proc.onExit(() => {
-    const pane = panes.get(id)
-    if (!pane) return
-    pane.exited = true
-    pane.status = { state: 'idle', detail: '' }
-    emit(id)
-    saveSoon()
-  })
   // Yanıttan sonra gitsin ki renderer id'yi tanısın.
   setImmediate(emit, id)
   saveSoon()
@@ -287,8 +317,12 @@ ipcMain.on('osc', (_e, id, kind, value) => {
     saveSoon()
   } else if (kind === 'notify' && pane.agent === 'shell') {
     setStatus(id, { state: 'done', detail: String(value).slice(0, 200) })
-  } else if (kind === 'agent-exit' && pane.agent === 'opencode') {
-    endAgent(id)
+  } else if (kind === 'run') {
+    pane.running = true
+  } else if (kind === 'prompt') {
+    // İstem geri geldiyse ajan kapanmıştır; çökünce SessionEnd gelmez, bunu yalnız buradan anlarız.
+    pane.running = false
+    if (pane.agent !== 'shell') endAgent(id)
   }
 })
 

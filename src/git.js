@@ -17,7 +17,7 @@ function run(cwd, args) {
   return new Promise((resolve, reject) => {
     const child = execFile(GIT, ['-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false', ...args], {
       cwd, windowsHide: true, timeout: 5000, maxBuffer: 16 * 1024 * 1024, env: { ...process.env, GIT_OPTIONAL_LOCKS: '0' },
-    }, (err, stdout, stderr) => err ? reject(new Error(stderr.trim().split('\n')[0] || err.message)) : resolve(stdout))
+    }, (err, stdout, stderr) => err ? reject(Object.assign(new Error(stderr.trim().split('\n')[0] || err.message), { timedOut: err.killed })) : resolve(stdout))
     child.stdin.end()
   })
 }
@@ -31,6 +31,7 @@ async function repo(cwd) {
   return { root, base, untracked }
 }
 
+// null: depo değil. undefined: git yetişemedi, eski bilgi geçerli kalsın.
 async function git(cwd) {
   try {
     const { root, base, untracked } = await repo(cwd)
@@ -48,8 +49,8 @@ async function git(cwd) {
       removed += Number(m[2]) || 0
     }
     return { root, branch, files, added, removed }
-  } catch {
-    return null
+  } catch (e) {
+    return e.timedOut ? undefined : null
   }
 }
 

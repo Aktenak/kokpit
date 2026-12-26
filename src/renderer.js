@@ -553,6 +553,10 @@ function updateSide() {
     return el
   })
   arrange($('workspaces'), rows)
+  // Kenar çubuğu gizliyken görünmeyen bir panel beklerse düğmesinde nokta çıkar.
+  const unseen = [...panes.values()].some((p) => p.el.hidden && p.status.state === 'waiting')
+  $('toggle-side').classList.toggle('waiting', unseen)
+  $('toggle-side').setAttribute('aria-label', unseen ? 'Kenar çubuğu, bekleyen var' : 'Kenar çubuğu')
   document.title = waiting ? `${waiting} bekliyor` : 'Kokpit'
 }
 
@@ -596,7 +600,8 @@ async function refreshGit() {
     gitAgain = false
     const cwds = new Set(workspaces.map((w) => panes.get(w.active)?.cwd).filter(Boolean))
     await Promise.all([...cwds].map(async (cwd) => {
-      gits.set(cwd, await kokpit.git(cwd).catch(() => null))
+      const info = await kokpit.git(cwd).catch(() => null)
+      if (info !== undefined) gits.set(cwd, info)
     }))
     updateSide()
     if (!$('review').hidden) await refreshReview()
@@ -684,13 +689,14 @@ function registerOsc(p) {
     return true
   })
   term.parser.registerOscHandler(777, (data) => {
-    if (data === 'kokpit;agent-exit') kokpit.osc(id, 'agent-exit', '')
-    else if (data.startsWith('notify;')) kokpit.osc(id, 'notify', data.split(';').slice(1).filter(Boolean).join(': '))
+    if (data.startsWith('notify;')) kokpit.osc(id, 'notify', data.split(';').slice(1).filter(Boolean).join(': '))
     return true
   })
   term.parser.registerOscHandler(133, (data) => {
-    if (term.buffer.active.type === 'alternate') return true
     const [kind, code] = data.split(';')
+    if (kind === 'C') kokpit.osc(id, 'run', '')
+    if (kind === 'A') kokpit.osc(id, 'prompt', '')
+    if (term.buffer.active.type === 'alternate') return true
     p.marks = p.marks.filter((m) => !m.marker.isDisposed)
     if (kind === 'A') {
       const marker = term.registerMarker(0)
