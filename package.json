@@ -12,7 +12,8 @@
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test"
+    "test": "node --test",
+    "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",
@@ -23,6 +24,36 @@
     "node-pty": "^1.1.0"
   },
   "devDependencies": {
-    "electron": "^45.8.2"
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "tech.aktenak.kokpit",
+    "productName": "Kokpit",
+    "electronDist": "node_modules/electron/dist",
+    "npmRebuild": false,
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "src/**/*",
+      "!src/**/*.test.js",
+      "!node_modules/node-pty/{deps,src,third_party,scripts,build,typings,binding.gyp}",
+      "!node_modules/node-pty/prebuilds/{darwin-*,win32-arm64}",
+      "!**/*.{pdb,map}"
+    ],
+    "asarUnpack": [
+      "node_modules/node-pty/**"
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "shortcutName": "Kokpit",
+      "artifactName": "Kokpit-Setup-${version}.${ext}"
+    }
   }
 }

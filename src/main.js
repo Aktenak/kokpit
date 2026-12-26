@@ -347,7 +347,10 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'))
 }
 
-app.setAppUserModelId('kokpit')
+app.setAppUserModelId('tech.aktenak.kokpit') // package.json'daki appId ile aynı olmalı, yoksa bildirim çıkmaz
+// İki pencere aynı sessions.json'u ezer; ikinci açılış var olan pencereyi öne getirir.
+if (!app.requestSingleInstanceLock()) app.exit()
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
 app.whenReady().then(startHookServer).then(createWindow).catch((e) => { dialog.showErrorBox('Kokpit açılamadı', e.message); app.quit() })
 app.on('window-all-closed', async () => {
   // Terminaller bitmeden çıkılırsa node-pty kapanışta çöküyor.
