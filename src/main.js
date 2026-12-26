@@ -85,6 +85,7 @@ function setStatus(id, next) {
     win.flashFrame(true)
     const n = new Notification({ title: path.basename(pane.cwd) || pane.cwd, body: [NOTICE[next.state], detail].filter(Boolean).join('\n') })
     n.on('click', () => { win.show(); win.focus(); send('focus-pane', id) })
+    pane.notice = n // tutulmazsa çöp toplayıcı siler, geç tıklama boşa gider
     n.show()
   }
 }
