@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id)
-const AGENT = { claude: 'Claude Code', opencode: 'opencode', shell: 'Terminal' }
+const AGENT = { claude: 'Claude Code', opencode: 'opencode', kagan: 'Kağan', shell: 'Terminal' }
 // Zemin saydam: arkadaki buzlu camı .pane çizer.
 const theme = {
   background: '#0c112400', foreground: '#e6e9f7', cursor: '#ffb07a', cursorAccent: '#0c1124', selectionBackground: '#5a6bb080',
@@ -878,7 +878,7 @@ function paletteEntries() {
     if (code !== 'KeyP' && (!needsPane || current)) list.push(entry(label, run, kbd))
   }
   if (current) {
-    for (const agent of ['claude', 'opencode', 'shell']) {
+    for (const agent of Object.keys(AGENT)) {
       list.push(entry(`Sağda ${AGENT[agent]} aç`, () => splitPane('row', agent)), entry(`Altta ${AGENT[agent]} aç`, () => splitPane('col', agent)))
     }
     list.push(

@@ -63,6 +63,14 @@ function fromOpencode(type, isChild) {
   return OPENCODE[type] ?? null
 }
 
+// Kağan durumunu kendisi bildirir; gelen değer yine de denetlenir.
+const KAGAN_STATES = new Set(['working', 'waiting', 'done', 'error', 'idle'])
+
+function fromKagan({ state, reason, detail }) {
+  if (!KAGAN_STATES.has(state)) return null
+  return { state, reason: state === 'waiting' && reason === 'izin' ? 'izin' : undefined, detail: firstLine(detail) }
+}
+
 // Claude Code izin verildiğini ya da Esc'yi bildirmiyor, bunu tuşlardan anlıyoruz.
 function fromInput(agent, current, data) {
   if (current.state === 'done' || current.state === 'error') return { state: 'idle' }
@@ -72,4 +80,4 @@ function fromInput(agent, current, data) {
   return null
 }
 
-module.exports = { fromClaude, fromOpencode, fromInput, agentEnded }
+module.exports = { fromClaude, fromOpencode, fromKagan, fromInput, agentEnded }

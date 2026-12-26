@@ -6,7 +6,7 @@ const http = require('node:http')
 const os = require('node:os')
 const path = require('node:path')
 const pty = require('node-pty')
-const { fromClaude, fromOpencode, fromInput, agentEnded } = require('./state')
+const { fromClaude, fromOpencode, fromKagan, fromInput, agentEnded } = require('./state')
 const { toDisk, fromDisk } = require('./layout')
 const { git, diff } = require('./git')
 
@@ -16,7 +16,7 @@ const NOTICE = { waiting: 'Seni bekliyor', done: 'Bitti', error: 'Hata verdi' }
 
 const panes = new Map() // id -> { agent, cwd, pty, status, resumeId, exited, running }
 const ocSessions = new Map() // opencode oturum kimliği -> { paneId, isChild }
-let win, settingsPath, opencode
+let win, settingsPath, kaganUrl, opencode
 let layout, saveTimer // layout: renderer'ın son bildirdiği düzen
 let quitting = false
 
@@ -119,7 +119,22 @@ function onHook(id, hook) {
   setStatus(id, fromClaude(hook))
 }
 
-// Claude Code durumunu bu yerel sunucuya hook ile bildirir. Ayar yalnız kokpitin açtığı oturumlara verilir.
+function onKagan(id, msg) {
+  const pane = panes.get(id)
+  if (!pane || pane.exited) return
+  if (msg.state === 'exited') return pane.agent === 'kagan' ? endAgent(id) : undefined
+  const next = fromKagan(msg)
+  if (!next) return
+  if (pane.agent !== 'kagan') {
+    pane.agent = 'kagan'
+    pane.resumeId = undefined
+    emit(id)
+    saveSoon()
+  }
+  setStatus(id, next)
+}
+
+// Claude Code durumunu bu yerel sunucuya hook ile, Kağan /durum adresine bildirir. Ayar yalnız kokpitin açtığı oturumlara verilir.
 function startHookServer() {
   const server = http.createServer((req, res) => {
     if (req.method !== 'POST' || req.headers['x-kokpit-token'] !== TOKEN) return res.writeHead(403).end()
@@ -127,15 +142,17 @@ function startHookServer() {
     req.on('data', (c) => chunks.push(c))
     req.on('end', () => {
       res.writeHead(200).end()
-      try { onHook(req.headers['x-kokpit-pane'], JSON.parse(Buffer.concat(chunks))) }
+      try { (req.url === '/durum' ? onKagan : onHook)(req.headers['x-kokpit-pane'], JSON.parse(Buffer.concat(chunks))) }
       catch (e) { console.error('hook okunamadı:', e.message) }
     })
   })
   return new Promise((resolve, reject) => {
     server.on('error', reject)
     server.listen(0, '127.0.0.1', () => {
+      const base = `http://127.0.0.1:${server.address().port}`
+      kaganUrl = base + '/durum'
       const hook = {
-        type: 'http', url: `http://127.0.0.1:${server.address().port}/hook`, timeout: 2,
+        type: 'http', url: base + '/hook', timeout: 2,
         headers: { 'X-Kokpit-Token': '$KOKPIT_TOKEN', 'X-Kokpit-Pane': '$KOKPIT_PANE' },
         allowedEnvVars: ['KOKPIT_TOKEN', 'KOKPIT_PANE'],
       }
@@ -208,6 +225,12 @@ function claude {
   if ($c -like '*.cmd' -and (Test-Path $exe)) { $c = $exe }
   & $c --settings $env:KOKPIT_SETTINGS @args
 }
+function kagan {
+  # Kurulumda PATH kutusu işaretlenmediyse ya da Kokpit kurulumdan önce açıldıysa komut PATH'te olmaz.
+  $k = @(Get-Command kagan.exe, "$env:LOCALAPPDATA\\Programs\\Aktenak Kagan\\kagan.exe" -CommandType Application -ErrorAction Ignore)[0].Source
+  if (-not $k) { Write-Host 'Kağan bulunamadı. Kurulum: https://aktenak.tech/projeler/kagan/' -ForegroundColor Red; return }
+  & $k @args
+}
 if ($function:PSConsoleHostReadLine) {
   $global:KokpitReadLine = $function:PSConsoleHostReadLine
   function global:PSConsoleHostReadLine {
@@ -234,10 +257,12 @@ ${run}
 
 // Pencereye ne yazılacağını ve ajana özel ortamı hazırlar.
 async function command(agent, id, resumeId) {
-  if (!['claude', 'opencode', 'shell'].includes(agent)) throw new Error('Bilinmeyen ajan: ' + agent)
+  if (!['claude', 'opencode', 'kagan', 'shell'].includes(agent)) throw new Error('Bilinmeyen ajan: ' + agent)
   // resumeId betiğe gömülüyor; yalnız güvenli karakterler.
   if (resumeId && !/^[A-Za-z0-9_-]+$/.test(resumeId)) throw new Error('Geçersiz oturum kimliği')
   if (agent === 'claude') return { resumeId, run: resumeId ? `claude --resume ${resumeId}` : 'claude', env: {} }
+  // shortcut: Kağan'ın sohbeti geri gelmez, panel yeni sohbetle açılır; Kağan oturum sürdürmeyi destekleyince ekle.
+  if (agent === 'kagan') return { run: 'kagan', env: {} }
   if (agent === 'shell') return { run: '', env: {} }
   const url = await startOpencode()
   const sessionID = resumeId ?? 'ses_' + id.replaceAll('-', '')
@@ -253,7 +278,7 @@ function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
     // Windows'un kendi conhost.exe'si opencode kapanırken çöküp (0xc0000094) kabuğu da götürüyor; node-pty ile gelen OpenConsole çökmüyor.
     useConptyDll: true,
     name: 'xterm-256color', cwd, cols, rows,
-    env: { ...baseEnv(), KOKPIT_TOKEN: TOKEN, KOKPIT_PANE: id, KOKPIT_SETTINGS: settingsPath, ...env },
+    env: { ...baseEnv(), KOKPIT_TOKEN: TOKEN, KOKPIT_PANE: id, KOKPIT_SETTINGS: settingsPath, KOKPIT_DURUM: kaganUrl, ...env },
   })
   proc.onData((d) => send('data', id, d))
   proc.onExit(() => {

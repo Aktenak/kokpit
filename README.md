@@ -22,7 +22,7 @@ Kokpit, yapay zekâ ajanlarıyla çalışanlar için bir Windows terminali. Bird
 
 ### Kurulum
 
-1. [PowerShell 7](https://aka.ms/powershell) yoksa kur; Kokpit onsuz terminal açamaz. Ajanlar için [Claude Code](https://claude.com/claude-code) ve isteğe bağlı [opencode](https://opencode.ai), dal ve değişiklik bilgisi için Git gerekir.
+1. [PowerShell 7](https://aka.ms/powershell) yoksa kur; Kokpit onsuz terminal açamaz. Ajanlar için [Claude Code](https://claude.com/claude-code) ve isteğe bağlı [opencode](https://opencode.ai) ya da [Kağan](https://aktenak.tech/projeler/kagan/), dal ve değişiklik bilgisi için Git gerekir.
 2. [Son sürümden](https://github.com/Aktenak/kokpit/releases/latest) `Kokpit-Setup-x.y.z.exe` dosyasını indirip aç (Windows 11, 64 bit; yönetici izni istemez).
 3. Dosya imzasız olduğu için SmartScreen uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
 
@@ -66,6 +66,7 @@ Kokpit'in kendi sunucusu, hesabı ya da kullanım takibi yok. Ajanların durumun
 
 - Claude Code'un klasöre güven sorusu "seni bekliyor" olarak işaretlenmez.
 - opencode içinde `/new` ile açılan oturum izlenmez.
+- Kokpit yeniden açılınca Kağan paneli geri gelir, sohbeti gelmez.
 - Windows bildirimleri ve kopyala-yapıştır henüz ayrıntılı denenmedi.
 
 Hata ya da öneri için [issue aç](https://github.com/Aktenak/kokpit/issues). Güvenlik sorunlarını [özel olarak bildir](https://github.com/Aktenak/kokpit/security/advisories/new).
@@ -86,7 +87,7 @@ Kokpit ("cockpit" in Turkish) is a Windows terminal for people who work with AI 
 
 ### Install
 
-You need Windows 11 (64-bit) and [PowerShell 7](https://aka.ms/powershell), plus [Claude Code](https://claude.com/claude-code) and optionally [opencode](https://opencode.ai) for the agents and Git for branch and change info. Download `Kokpit-Setup-x.y.z.exe` from the [latest release](https://github.com/Aktenak/kokpit/releases/latest). The file is unsigned: if SmartScreen warns, choose **More info**, then **Run anyway**. It is built from this code by GitHub Actions; check it against `SHA256SUMS.txt` or with `gh attestation verify`. Kokpit does not update itself, so install new versions over the old one.
+You need Windows 11 (64-bit) and [PowerShell 7](https://aka.ms/powershell), plus [Claude Code](https://claude.com/claude-code) and optionally [opencode](https://opencode.ai) or [Kağan](https://aktenak.tech/en/projects/kagan/) for the agents and Git for branch and change info. Download `Kokpit-Setup-x.y.z.exe` from the [latest release](https://github.com/Aktenak/kokpit/releases/latest). The file is unsigned: if SmartScreen warns, choose **More info**, then **Run anyway**. It is built from this code by GitHub Actions; check it against `SHA256SUMS.txt` or with `gh attestation verify`. Kokpit does not update itself, so install new versions over the old one.
 
 ### Run from source
 

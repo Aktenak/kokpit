@@ -1,6 +1,6 @@
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { fromClaude, fromOpencode, fromInput, agentEnded } = require('./state')
+const { fromClaude, fromOpencode, fromKagan, fromInput, agentEnded } = require('./state')
 
 const hook = (hook_event_name, extra) => fromClaude({ hook_event_name, ...extra })?.state
 
@@ -33,6 +33,13 @@ test('opencode: alt oturum bitince ana oturum bitmiş sayılmaz', () => {
   assert.equal(fromOpencode('session.execution.succeeded', true), null)
   assert.equal(fromOpencode('permission.asked', true).state, 'waiting')
   assert.equal(fromOpencode('bilinmeyen', false), null)
+})
+
+test('kagan: yalnız bilinen durumlar geçer', () => {
+  assert.deepEqual(fromKagan({ state: 'waiting', reason: 'izin', detail: "Web'de arasın mı?" }), { state: 'waiting', reason: 'izin', detail: "Web'de arasın mı?" })
+  assert.equal(fromKagan({ state: 'done', reason: 'izin' }).reason, undefined)
+  assert.equal(fromKagan({ state: 'exited' }), null)
+  assert.equal(fromKagan({}), null)
 })
 
 test('tuşlar: izin onayı, Esc ve görüldü', () => {
