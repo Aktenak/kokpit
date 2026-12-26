@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: npm ci
+      - run: npm test
+      - name: Etiket ile sürüm numarası aynı mı
+        env:
+          ETIKET: ${{ github.ref_name }}
+        run: if ("v$(node -p "require('./package.json').version")" -ne $env:ETIKET) { throw "Etiket $env:ETIKET, package.json farklı" }
+      - run: npm run dist
+      - name: SHA-256 özeti
+        run: |
+          $f = Get-Item release/Kokpit-Setup-*.exe
+          "$((Get-FileHash $f -Algorithm SHA256).Hash.ToLower())  $($f.Name)" | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: release/Kokpit-Setup-*.exe
+      # Taslak: dosya indirilip denendikten sonra elle yayımlanır.
+      - name: Taslak sürüm
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ETIKET: ${{ github.ref_name }}
+        run: gh release create "$env:ETIKET" (Get-Item release/Kokpit-Setup-*.exe).FullName SHA256SUMS.txt --draft --title "Kokpit $env:ETIKET" --notes ""

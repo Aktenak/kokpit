@@ -30,7 +30,6 @@
   "build": {
     "appId": "tech.aktenak.kokpit",
     "productName": "Kokpit",
-    "electronDist": "node_modules/electron/dist",
     "npmRebuild": false,
     "directories": {
       "output": "release"

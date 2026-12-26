@@ -10,7 +10,7 @@
 
 Kokpit, yapay zekâ ajanlarıyla çalışanlar için bir Windows terminali. Birden çok Claude Code ve opencode oturumunu yan yana çalıştırır, hangisinin çalıştığını, hangisinin bittiğini ve hangisinin seni beklediğini gösterir.
 
-**Erken sürüm (0.1).** Kurulum dosyası henüz yok, kaynak koddan çalışır. Arayüz yalnız Türkçe.
+**[Windows için indir](https://github.com/Aktenak/kokpit/releases/latest)** · Erken sürüm (0.1), arayüz yalnız Türkçe.
 
 ### Neler yapar?
 
@@ -20,9 +20,24 @@ Kokpit, yapay zekâ ajanlarıyla çalışanlar için bir Windows terminali. Bird
 - **Git'i yanında tutar.** Dal, eklenen ve silinen satırlar kenar çubuğunda; değişen kod sağ panelde.
 - **Kaldığın yerden açılır.** Bölmeler ve ajan konuşmaları geri gelir.
 
-### Çalıştırma
+### Kurulum
 
-Gerekenler: Windows 11, [Node.js 22+](https://nodejs.org), [PowerShell 7](https://aka.ms/powershell), Git. Ajanlar için [Claude Code](https://claude.com/claude-code) ve isteğe bağlı [opencode](https://opencode.ai).
+1. [PowerShell 7](https://aka.ms/powershell) yoksa kur; Kokpit onsuz terminal açamaz. Ajanlar için [Claude Code](https://claude.com/claude-code) ve isteğe bağlı [opencode](https://opencode.ai), dal ve değişiklik bilgisi için Git gerekir.
+2. [Son sürümden](https://github.com/Aktenak/kokpit/releases/latest) `Kokpit-Setup-x.y.z.exe` dosyasını indirip aç (Windows 11, 64 bit; yönetici izni istemez).
+3. Dosya imzasız olduğu için SmartScreen uyarırsa **Ek bilgi**, sonra **Yine de çalıştır** de.
+
+Dosya GitHub Actions'ta bu koddan derlenir. Doğrulamak istersen özet `SHA256SUMS.txt` ile aynı olmalı:
+
+```powershell
+Get-FileHash .\Kokpit-Setup-0.1.0.exe -Algorithm SHA256
+gh attestation verify .\Kokpit-Setup-0.1.0.exe -R Aktenak/kokpit
+```
+
+Kokpit kendini güncellemez; yeni sürümü indirip üstüne kur. Sekmelerin korunur.
+
+### Kaynak koddan çalıştırma
+
+[Node.js 22+](https://nodejs.org) gerekir. Kurulum dosyasını kendin derlemek için `npm run dist`.
 
 ```powershell
 git clone https://github.com/Aktenak/kokpit.git
@@ -61,7 +76,7 @@ Hata ya da öneri için [issue aç](https://github.com/Aktenak/kokpit/issues). G
 
 Kokpit ("cockpit" in Turkish) is a Windows terminal for people who work with AI agents. It runs several Claude Code and opencode sessions side by side and shows which one is working, which one is done and which one is waiting for you.
 
-**Early version (0.1).** There is no installer yet, so it runs from source. The interface is Turkish only.
+**[Download for Windows](https://github.com/Aktenak/kokpit/releases/latest)** · Early version (0.1), the interface is Turkish only.
 
 - **Shows who is waiting.** A pane that asks a question or needs permission gets an orange ring, and its question appears in the sidebar.
 - **Splits the screen.** Drag a tab onto the edge of a pane, or use a shortcut.
@@ -69,9 +84,13 @@ Kokpit ("cockpit" in Turkish) is a Windows terminal for people who work with AI 
 - **Keeps Git in view.** Branch and line counts in the sidebar, changed code in a side panel.
 - **Reopens where you left off.** Splits and agent conversations come back.
 
-### Run it
+### Install
 
-You need Windows 11, [Node.js 22+](https://nodejs.org), [PowerShell 7](https://aka.ms/powershell) and Git, plus [Claude Code](https://claude.com/claude-code) and optionally [opencode](https://opencode.ai).
+You need Windows 11 (64-bit) and [PowerShell 7](https://aka.ms/powershell), plus [Claude Code](https://claude.com/claude-code) and optionally [opencode](https://opencode.ai) for the agents and Git for branch and change info. Download `Kokpit-Setup-x.y.z.exe` from the [latest release](https://github.com/Aktenak/kokpit/releases/latest). The file is unsigned: if SmartScreen warns, choose **More info**, then **Run anyway**. It is built from this code by GitHub Actions; check it against `SHA256SUMS.txt` or with `gh attestation verify`. Kokpit does not update itself, so install new versions over the old one.
+
+### Run from source
+
+Needs [Node.js 22+](https://nodejs.org).
 
 ```powershell
 git clone https://github.com/Aktenak/kokpit.git
