@@ -33,7 +33,7 @@ Get-FileHash .\Kokpit-Setup-0.1.6.exe -Algorithm SHA256
 gh attestation verify .\Kokpit-Setup-0.1.6.exe -R Aktenak/kokpit
 ```
 
-Kokpit kendini güncellemez; yeni sürümü indirip üstüne kur. Sekmelerin korunur.
+Yeni sürüm çıkınca Kokpit kenar çubuğunda haber verir ama kendini güncellemez; indirip üstüne kur. Sekmelerin korunur.
 
 ### Kaynak koddan çalıştırma
 
@@ -61,7 +61,7 @@ npm start
 
 ### Gizlilik
 
-Kokpit'in kendi sunucusu, hesabı ya da kullanım takibi yok. Ajanların durumunu yalnız bu bilgisayarda (`127.0.0.1`) dinler. Açtığın ajanlar (Claude Code, opencode) kendi servislerine bağlanır ve onların koşulları geçerlidir.
+Kokpit'in kendi sunucusu, hesabı ya da kullanım takibi yok. Ajanların durumunu yalnız bu bilgisayarda (`127.0.0.1`) dinler. Açılışta yeni sürüm var mı diye GitHub'a sorar; seninle ilgili bir bilgi göndermez, GitHub her istekte olduğu gibi IP adresini görür. Açtığın ajanlar (Claude Code, opencode) kendi servislerine bağlanır ve onların koşulları geçerlidir.
 
 ### Bilinen sınırlar
 
@@ -88,7 +88,7 @@ Kokpit ("cockpit" in Turkish) is a Windows terminal for people who work with AI 
 
 ### Install
 
-You need Windows 11 (64-bit) and [PowerShell 7](https://aka.ms/powershell), plus [Claude Code](https://claude.com/claude-code) and optionally [opencode](https://opencode.ai) or [Kağan](https://aktenak.tech/en/projects/kagan/) for the agents and Git for branch and change info. Download `Kokpit-Setup-x.y.z.exe` from the [latest release](https://github.com/Aktenak/kokpit/releases/latest). The file is unsigned: if SmartScreen warns, choose **More info**, then **Run anyway**. It is built from this code by GitHub Actions; check it against `SHA256SUMS.txt` or with `gh attestation verify`. Kokpit does not update itself, so install new versions over the old one.
+You need Windows 11 (64-bit) and [PowerShell 7](https://aka.ms/powershell), plus [Claude Code](https://claude.com/claude-code) and optionally [opencode](https://opencode.ai) or [Kağan](https://aktenak.tech/en/projects/kagan/) for the agents and Git for branch and change info. Download `Kokpit-Setup-x.y.z.exe` from the [latest release](https://github.com/Aktenak/kokpit/releases/latest). The file is unsigned: if SmartScreen warns, choose **More info**, then **Run anyway**. It is built from this code by GitHub Actions; check it against `SHA256SUMS.txt` or with `gh attestation verify`. Kokpit tells you in the sidebar when a new version is out but does not update itself, so install new versions over the old one.
 
 ### Run from source
 
@@ -105,7 +105,7 @@ npm start
 
 ### Privacy
 
-Kokpit has no server, account or usage tracking of its own. It listens for agent status only on this computer (`127.0.0.1`). The agents you open (Claude Code, opencode) connect to their own services under their own terms.
+Kokpit has no server, account or usage tracking of its own. It listens for agent status only on this computer (`127.0.0.1`). At startup it asks GitHub whether a new version is out; it sends nothing about you, though GitHub sees your IP address as with any request. The agents you open (Claude Code, opencode) connect to their own services under their own terms.
 
 Kokpit is an independent project and is not affiliated with Anthropic or opencode.
 

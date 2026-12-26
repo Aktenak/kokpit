@@ -1021,6 +1021,14 @@ $('toggle-review').onclick = () => toggleReview()
 $('close-review').onclick = () => toggleReview(false)
 document.body.classList.toggle('no-side', !!localStorage.getItem('noSide'))
 
+async function showUpdate() {
+  const version = await kokpit.update()
+  $('update').hidden = !version
+  $('update').textContent = `Kokpit ${version} çıktı`
+}
+$('update').onclick = () => kokpit.openLink('https://github.com/Aktenak/kokpit/releases/latest')
+showUpdate()
+
 // ---- geri yükleme ----
 async function restore() {
   restoring = true

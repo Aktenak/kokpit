@@ -9,6 +9,8 @@ const pty = require('node-pty')
 const { fromClaude, fromOpencode, fromKagan, fromInput, agentEnded } = require('./state')
 const { toDisk, fromDisk } = require('./layout')
 const { git, diff } = require('./git')
+const { isNewer } = require('./version')
+const { killPty } = require('./kill')
 
 const TOKEN = crypto.randomBytes(24).toString('hex')
 const HOOK_EVENTS = ['UserPromptSubmit', 'PreToolUse', 'PermissionRequest', 'PostToolUse', 'PostToolUseFailure', 'Notification', 'Stop', 'StopFailure', 'SessionEnd']
@@ -272,19 +274,6 @@ async function command(agent, id, resumeId) {
   return { resumeId: sessionID, run, env: { OPENCODE_PASSWORD: TOKEN } }
 }
 
-// node-pty açık terminalleri kilitsiz bir listede tutuyor: ikisi aynı anda ölürse uygulama çöküyor (conpty.cc:106). Bu yüzden sırayla kapatılır.
-// shortcut: kendiliğinden aynı anda ölen iki kabuk yine çakışabilir; node-pty düzeltince sıra kaldırılır.
-let killing = Promise.resolve()
-function killPty(proc) {
-  killing = killing.then(() => new Promise((done) => {
-    if (proc.exited) return done()
-    proc.onExit(done)
-    setTimeout(done, 2000) // takılan bir terminal ötekileri bekletmesin
-    try { proc.kill() } catch (e) { console.error('terminal kapatılamadı:', e.message); done() }
-  }))
-  return killing
-}
-
 function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
   const encoded = Buffer.from(initScript(run), 'utf16le').toString('base64')
   const proc = pty.spawn('pwsh.exe', ['-NoLogo', '-NoExit', '-EncodedCommand', encoded], {
@@ -391,6 +380,19 @@ ipcMain.handle('diff', (_e, cwd) => {
   return diff(cwd)
 })
 
+// Yeni sürüm varsa numarası. İnternet yoksa sessiz kalır.
+ipcMain.handle('update', async () => {
+  try {
+    const res = await fetch('https://api.github.com/repos/Aktenak/kokpit/releases/latest', { headers: { 'User-Agent': 'Kokpit' }, signal: AbortSignal.timeout(10_000) })
+    if (!res.ok) throw new Error('GitHub ' + res.status)
+    const { tag_name: tag } = await res.json()
+    return isNewer(tag, app.getVersion()) ? tag.replace('v', '') : null
+  } catch (e) {
+    console.error('yeni sürüme bakılamadı:', e.message)
+    return null
+  }
+})
+
 ipcMain.on('open-link', (_e, url) => { if (/^https?:\/\//i.test(url)) shell.openExternal(url) })
 
 ipcMain.handle('pick-folder', async () => (await dialog.showOpenDialog(win, { properties: ['openDirectory'] })).filePaths[0])
@@ -425,7 +427,7 @@ app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(
 app.whenReady().then(startHookServer).then(createWindow).catch((e) => { dialog.showErrorBox('Kokpit açılamadı', e.message); app.quit() })
 app.on('window-all-closed', async () => {
   // Terminaller bitmeden çıkılırsa node-pty kapanışta çöküyor.
-  for (const p of panes.values()) if (!p.exited) killPty(p.pty)
-  await Promise.race([killing, new Promise((done) => setTimeout(done, 10000))])
+  const kills = [...panes.values()].filter((p) => !p.exited).map((p) => killPty(p.pty))
+  await Promise.race([Promise.all(kills), new Promise((done) => setTimeout(done, 10000))])
   app.quit()
 })

@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('kokpit', {
   saveLayout: (layout) => ipcRenderer.send('save-layout', layout),
   git: (cwd) => invoke('git', cwd),
   diff: (cwd) => invoke('diff', cwd),
+  update: () => invoke('update'),
   pickFolder: () => invoke('pick-folder'),
   openLink: (url) => ipcRenderer.send('open-link', url),
   onData: on('data'),

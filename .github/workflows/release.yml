@@ -24,6 +24,11 @@ jobs:
           ETIKET: ${{ github.ref_name }}
         run: if ("v$(node -p "require('./package.json').version")" -ne $env:ETIKET) { throw "Etiket $env:ETIKET, package.json farklı" }
       - run: npm run dist
+      - name: Temiz Windows'ta kur ve dene
+        run: |
+          $p = Start-Process (Get-Item release/Kokpit-Setup-*.exe).FullName -ArgumentList '/S', '/currentuser' -PassThru -Wait
+          if ($p.ExitCode) { throw "Kurulum kodu $($p.ExitCode)" }
+          npm run smoke -- "$env:LOCALAPPDATA\Programs\Kokpit\Kokpit.exe"
       - name: SHA-256 özeti
         run: |
           $f = Get-Item release/Kokpit-Setup-*.exe

@@ -13,6 +13,7 @@
   "scripts": {
     "start": "electron .",
     "test": "node --test",
+    "smoke": "node scripts/smoke.mjs",
     "dist": "electron-builder --win nsis --publish never"
   },
   "dependencies": {
