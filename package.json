@@ -1,6 +1,6 @@
 {
   "name": "kokpit",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "private": true,
   "description": "Yapay zekâ ajanları için terminal kokpiti",
   "license": "MIT",
