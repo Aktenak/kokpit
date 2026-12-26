@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:">
+<title>Kokpit</title>
+<link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-close" viewBox="0 0 16 16"><path d="m4 4 8 8m0-8-8 8"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 16 16"><path d="M9.5 3H13v3.5M6.5 13H3V9.5M13 3 9 7M3 13l4-4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M8 3v10"/></symbol>
+  <symbol id="i-down" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M2.5 8h11"/></symbol>
+  <symbol id="i-side" viewBox="0 0 16 16"><rect x="2.5" y="3" width="11" height="10" rx="1.5"/><path d="M6.5 3v10"/></symbol>
+  <symbol id="i-diff" viewBox="0 0 16 16"><path d="M8 2.5v6M5 5.5h6M5 12.5h6"/></symbol>
+  <symbol id="i-branch" viewBox="0 0 16 16"><circle cx="4.5" cy="3.8" r="1.6"/><circle cx="4.5" cy="12.2" r="1.6"/><circle cx="11.5" cy="5.3" r="1.6"/><path d="M4.5 5.4v5.2M11.5 6.9c0 2.4-3.2 2.2-5.6 3.7"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4"/><path d="m10 10 3.5 3.5"/></symbol>
+  <symbol id="s-idle" viewBox="0 0 16 16"><circle cx="8" cy="8" r="4.5"/></symbol>
+  <symbol id="s-working" viewBox="0 0 16 16"><path d="M8 3a5 5 0 1 1-5 5"/></symbol>
+  <symbol id="s-waiting" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" class="fill"/><path d="M8 4.8v3.8M8 11v.1" class="cut"/></symbol>
+  <symbol id="s-done" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" class="fill"/><path d="m5.4 8.2 1.8 1.8 3.4-3.8" class="cut"/></symbol>
+  <symbol id="s-error" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6.2" class="fill"/><path d="m6 6 4 4m0-4-4 4" class="cut"/></symbol>
+</svg>
+
+<header>
+  <button class="icon" id="toggle-side" aria-label="Kenar çubuğu" title="Kenar çubuğu (Ctrl+Shift+B)"><svg><use href="#i-side"/></svg></button>
+  <button id="open-palette"><svg><use href="#i-search"/></svg><span>Komut, proje ya da klasör ara</span><kbd>Ctrl Shift P</kbd></button>
+  <button class="icon" id="toggle-review" aria-label="Değişiklikler" title="Değişiklikler (Ctrl+Shift+G)"><svg><use href="#i-diff"/></svg></button>
+</header>
+
+<aside id="side">
+  <!-- renderer doldurur; bkz. #ws -->
+  <nav id="workspaces" aria-label="Çalışma alanları"></nav>
+  <button id="new"><svg><use href="#i-plus"/></svg>Yeni çalışma alanı</button>
+</aside>
+
+<main id="stage">
+  <div id="drop" hidden></div>
+  <form id="find" hidden><input type="search" aria-label="Terminalde ara" placeholder="Terminalde ara" spellcheck="false"></form>
+  <form id="launcher" hidden>
+    <h1>Hangi projede çalışacaksın?</h1>
+    <div class="agents" role="radiogroup" aria-label="Ne açılsın">
+      <label><input type="radio" name="agent" value="claude" checked><span>Claude Code</span></label>
+      <label><input type="radio" name="agent" value="opencode"><span>opencode</span></label>
+      <label><input type="radio" name="agent" value="shell"><span>Terminal</span></label>
+    </div>
+    <ul id="recents"></ul>
+    <div class="row"><button type="button" id="pick" class="primary">Klasör seç</button><button type="button" id="cancel">Vazgeç</button></div>
+    <p id="error" role="alert"></p>
+  </form>
+</main>
+
+<section id="review" aria-label="Değişiklikler" hidden>
+  <div class="review-head"><strong>Değişiklikler</strong><span id="review-sum"></span><button class="icon" id="close-review" aria-label="Kapat"><svg><use href="#i-close"/></svg></button></div>
+  <div id="review-body"></div>
+</section>
+
+<dialog id="palette" aria-label="Komut paleti">
+  <input type="text" role="combobox" aria-expanded="true" aria-controls="palette-list" aria-label="Ara" placeholder="Komut, proje ya da klasör ara" spellcheck="false">
+  <ul id="palette-list" role="listbox"></ul>
+</dialog>
+
+<!-- Çalışma alanı satırı. .ws[aria-current=true] seçili; .agent satırları yalnız ajanlı paneller için, data-state ile renklenir. -->
+<template id="ws">
+  <div class="ws">
+    <button class="ws-head"><span class="name"></span><span class="git"><svg><use href="#i-branch"/></svg><span class="branch"></span><span class="add"></span><span class="del"></span></span></button>
+    <button class="icon ws-close" aria-label="Çalışma alanını kapat"><svg><use href="#i-close"/></svg></button>
+    <div class="agents-list"></div>
+  </div>
+</template>
+<template id="agent">
+  <button class="agent"><svg class="state"><use/></svg><span class="title"></span><span class="detail"></span></button>
+</template>
+<!-- .pane: position absolute, yüzde ile yerleşir. .active odakta; data-state=waiting halka yakar. -->
+<template id="pane">
+  <section class="pane">
+    <div class="bar">
+      <svg class="state"><use/></svg><span class="title"></span><span class="sub"></span>
+      <button class="icon right" aria-label="Sağa böl" title="Sağa böl (Ctrl+Shift+D)"><svg><use href="#i-right"/></svg></button>
+      <button class="icon down" aria-label="Alta böl" title="Alta böl (Ctrl+Shift+E)"><svg><use href="#i-down"/></svg></button>
+      <button class="icon expand" aria-label="Büyüt ya da küçült" title="Büyüt (Ctrl+Shift+Enter)"><svg><use href="#i-expand"/></svg></button>
+      <button class="icon close" aria-label="Kapat" title="Kapat (Ctrl+Shift+W)"><svg><use href="#i-close"/></svg></button>
+    </div>
+    <div class="screen"></div>
+  </section>
+</template>
+
+<script src="../node_modules/@xterm/xterm/lib/xterm.js"></script>
+<script src="../node_modules/@xterm/addon-fit/lib/addon-fit.js"></script>
+<script src="../node_modules/@xterm/addon-webgl/lib/addon-webgl.js"></script>
+<script src="../node_modules/@xterm/addon-search/lib/addon-search.js"></script>
+<script src="../node_modules/@xterm/addon-web-links/lib/addon-web-links.js"></script>
+<script src="layout.js"></script>
+<script src="renderer.js"></script>
+</body>
+</html>
