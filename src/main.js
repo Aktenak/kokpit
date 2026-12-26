@@ -250,6 +250,8 @@ async function command(agent, id, resumeId) {
 function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
   const encoded = Buffer.from(initScript(run), 'utf16le').toString('base64')
   const proc = pty.spawn('pwsh.exe', ['-NoLogo', '-NoExit', '-EncodedCommand', encoded], {
+    // Windows'un kendi conhost.exe'si opencode kapanırken çöküp (0xc0000094) kabuğu da götürüyor; node-pty ile gelen OpenConsole çökmüyor.
+    useConptyDll: true,
     name: 'xterm-256color', cwd, cols, rows,
     env: { ...baseEnv(), KOKPIT_TOKEN: TOKEN, KOKPIT_PANE: id, KOKPIT_SETTINGS: settingsPath, ...env },
   })
@@ -257,13 +259,6 @@ function spawnShell(id, { cwd, cols, rows, run = '', env = {} }) {
   proc.onExit(() => {
     const pane = panes.get(id)
     if (!pane) return
-    // opencode kapanırken kendisini başlatan kabuğu da kapatıyor; panel yeni bir kabukla sürer.
-    if (pane.agent !== 'shell' && !quitting) {
-      try {
-        pane.pty = spawnShell(id, { cwd: pane.cwd, cols: proc.cols, rows: proc.rows })
-        return endAgent(id)
-      } catch (e) { console.error('kabuk yeniden açılamadı:', e.message) }
-    }
     pane.exited = true
     pane.status = { state: 'idle', detail: '' }
     emit(id)
