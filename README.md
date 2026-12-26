@@ -29,8 +29,8 @@ Kokpit, yapay zekâ ajanlarıyla çalışanlar için bir Windows terminali. Bird
 Dosya GitHub Actions'ta bu koddan derlenir. Doğrulamak istersen özet `SHA256SUMS.txt` ile aynı olmalı:
 
 ```powershell
-Get-FileHash .\Kokpit-Setup-0.1.6.exe -Algorithm SHA256
-gh attestation verify .\Kokpit-Setup-0.1.6.exe -R Aktenak/kokpit
+Get-FileHash .\Kokpit-Setup-0.1.7.exe -Algorithm SHA256
+gh attestation verify .\Kokpit-Setup-0.1.7.exe -R Aktenak/kokpit
 ```
 
 Yeni sürüm çıkınca Kokpit kenar çubuğunda haber verir ama kendini güncellemez; indirip üstüne kur. Sekmelerin korunur.
